@@ -15,6 +15,7 @@ so give the parent a height. Build a custom layout from the primitives in
 	import { RotateCcw, RefreshCw, TriangleAlert, Link } from '@lucide/svelte';
 	import { onMount, untrack } from 'svelte';
 	import FilePreview from './FilePreview.svelte';
+	import SendMotion from './SendMotion.svelte';
 	import TypingDots from './TypingDots.svelte';
 	import { cn } from '#lib/utils.js';
 	import * as MessageScroller from './message-scroller/index.js';
@@ -134,6 +135,12 @@ so give the parent a height. Build a custom layout from the primitives in
 	onMount(() => {
 		mounted = true;
 	});
+
+	let sends = $state(0);
+	function submit(message: ChatSubmitMessage) {
+		sends++;
+		onSubmit(message);
+	}
 
 	const labels = $derived(resolveChatLabels(labelOverrides));
 	const busy = $derived(isChatBusy(status));
@@ -446,7 +453,7 @@ so give the parent a height. Build a custom layout from the primitives in
 							messageId={message.id}
 							scrollAnchor={message.role === 'user'}
 							class={entering ? 'kleri-chat-arrive' : undefined}
-							data-outgoing={message.role === 'user' || undefined}
+							data-outgoing={untrack(() => message.role === 'user') || undefined}
 						>
 							{#if messageSnippet}
 								{@render messageSnippet({ message, streaming })}
@@ -501,7 +508,15 @@ so give the parent a height. Build a custom layout from the primitives in
 			</div>
 		{/if}
 
-		<PromptInput.Root bind:value bind:files {status} {allowFiles} {accept} {onSubmit} {onStop}>
+		<PromptInput.Root
+			bind:value
+			bind:files
+			{status}
+			{allowFiles}
+			{accept}
+			onSubmit={submit}
+			{onStop}
+		>
 			{#if allowFiles}
 				<PromptInput.Attachments removeLabel={labels.removeFile} />
 			{/if}
@@ -511,11 +526,13 @@ so give the parent a height. Build a custom layout from the primitives in
 					<PromptInput.Attach label={labels.attachFiles} />
 				{/if}
 				{@render toolbar?.()}
-				<PromptInput.Submit
-					class="kleri-chat-submit"
-					sendLabel={labels.send}
-					stopLabel={labels.stop}
-				/>
+				<SendMotion sequence={sends}>
+					<PromptInput.Submit
+						class="kleri-chat-submit"
+						sendLabel={labels.send}
+						stopLabel={labels.stop}
+					/>
+				</SendMotion>
 			</PromptInput.Toolbar>
 		</PromptInput.Root>
 

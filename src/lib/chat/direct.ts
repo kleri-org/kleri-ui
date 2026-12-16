@@ -13,11 +13,17 @@ export interface DirectMessage {
 	files?: readonly ChatFilePart[];
 	/** Optional receipt. Only rendered on outgoing messages. */
 	status?: DirectMessageStatus;
+	/** Optional receipt text specific to this message. */
+	statusLabel?: string;
+	/** Display the individual author for a shared conversation. */
+	senderName?: string;
 }
 
 export interface DirectChatContact {
 	name: string;
 	avatar?: string;
+	/** Header detail when presence is unknown. */
+	subtitle?: string;
 	/** Omit when presence is unknown. */
 	online?: boolean;
 }
@@ -96,6 +102,8 @@ export function directMessageRows(
 			next &&
 			row.day === next.day &&
 			row.message.sender === next.message.sender &&
+			row.message.senderName === next.message.senderName &&
+			row.message.statusLabel === next.message.statusLabel &&
 			row.status === next.status &&
 			row.status !== 'failed' &&
 			next.ms >= row.ms &&

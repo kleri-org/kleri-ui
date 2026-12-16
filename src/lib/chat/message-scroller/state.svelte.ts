@@ -20,6 +20,7 @@ export class MessageScrollerState {
 	#autoScroll: () => boolean;
 	/** Ignore scroll events caused by our own scrolling until this frame count passes. */
 	#programmatic = 0;
+	#smoothTarget: number | undefined;
 	#smoothTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(autoScroll: () => boolean) {
@@ -37,21 +38,34 @@ export class MessageScrollerState {
 		this.following = true;
 		const smooth =
 			behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		this.#programmatic++;
-		el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
-		const release = () => {
-			this.#programmatic = Math.max(0, this.#programmatic - 1);
-			this.#update(el);
-		};
-		if (smooth) {
-			clearTimeout(this.#smoothTimer);
-			this.#smoothTimer = setTimeout(release, 700);
+		this.#endSmoothScroll();
+		if (smooth && this.#distanceToEnd(el) > 1) {
+			this.#smoothTarget = el.scrollHeight - el.clientHeight;
+			el.scrollTo({ top: this.#smoothTarget, behavior: 'smooth' });
+			// Also release if the user interrupts the scroll before reaching its target.
+			this.#smoothTimer = setTimeout(() => {
+				this.#endSmoothScroll();
+				this.#update(el);
+			}, 700);
 		} else {
-			requestAnimationFrame(() => requestAnimationFrame(release));
+			this.#programmatic++;
+			el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					this.#programmatic--;
+					this.#update(el);
+				})
+			);
 		}
 	}
 
+	#endSmoothScroll() {
+		clearTimeout(this.#smoothTimer);
+		this.#smoothTarget = undefined;
+	}
+
 	scrollToStart(behavior: ScrollBehavior = 'instant') {
+		this.#endSmoothScroll();
 		this.following = false;
 		this.viewport?.scrollTo({ top: 0, behavior });
 	}
@@ -62,12 +76,17 @@ export class MessageScrollerState {
 			`[data-message-id="${CSS.escape(id)}"]`
 		);
 		if (!target) return false;
+		this.#endSmoothScroll();
 		this.following = false;
 		target.scrollIntoView({ block: 'start', behavior });
 		return true;
 	}
 
 	#update(el: HTMLElement) {
+		if (this.#smoothTarget !== undefined) {
+			if (Math.abs(el.scrollTop - this.#smoothTarget) > 1) return;
+			this.#endSmoothScroll();
+		}
 		this.atEnd = this.#distanceToEnd(el) <= END_THRESHOLD;
 		if (this.atEnd) this.following = true;
 		else if (this.#programmatic === 0) this.following = false;
@@ -81,6 +100,9 @@ export class MessageScrollerState {
 	handleResize = () => {
 		const el = this.viewport;
 		if (!el) return;
+		// The resize caused by inserting a turn must not snap its smooth scroll to the end.
+		if (this.#smoothTarget === el.scrollHeight - el.clientHeight) return;
+		this.#endSmoothScroll();
 		if (this.#autoScroll() && this.following) {
 			this.#programmatic++;
 			el.scrollTop = el.scrollHeight;
@@ -99,7 +121,7 @@ export class MessageScrollerState {
 	}
 
 	destroy() {
-		clearTimeout(this.#smoothTimer);
+		this.#endSmoothScroll();
 	}
 }
 

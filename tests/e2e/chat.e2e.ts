@@ -124,6 +124,40 @@ test.describe('KleriDirectChat demo', () => {
 		await expect(log.getByText('Yes, 2 works.')).toHaveAttribute('data-align', 'start');
 	});
 
+	test('launches once per send by keyboard or button and stays pinned after rapid sends', async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		const chat = page.locator('#kleri-direct-chat');
+		const input = chat.getByRole('textbox');
+		const log = chat.getByRole('log');
+		const viewport = chat.getByRole('region', { name: 'Conversation' });
+		await chat.evaluate((el) => {
+			el.addEventListener('animationstart', (event) => {
+				if (event instanceof AnimationEvent && event.animationName.endsWith('-flight')) {
+					el.dataset.flights = String(Number(el.dataset.flights ?? 0) + 1);
+				}
+			});
+		});
+		await input.fill('The first message');
+		await input.press('Shift+Enter');
+		await expect(chat.locator('[data-slot=send-motion]')).toHaveCount(0);
+		await input.press('Enter');
+		await expect(chat).toHaveAttribute('data-flights', '1');
+		await input.fill('And the second');
+		await chat.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(chat).toHaveAttribute('data-flights', '2');
+		await expect(input).toBeFocused();
+		await expect(log.locator('.kleri-chat-arrive')).toHaveCount(2);
+		await expect(log.locator('[data-message-id]').last()).toHaveCSS(
+			'animation-name',
+			'kleri-chat-send'
+		);
+		await expect
+			.poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+			.toBeLessThanOrEqual(1);
+	});
+
 	test('previews a local text file, returns focus and respects reduced motion', async ({
 		page
 	}) => {
@@ -140,6 +174,7 @@ test.describe('KleriDirectChat demo', () => {
 		const preview = log.getByRole('button', { name: 'Preview schedule.txt' });
 		await expect(preview).toBeVisible();
 		await expect(log.locator('.kleri-chat-arrive')).toHaveCSS('animation-name', 'none');
+		await expect(chat.locator('[data-slot=send-motion]')).toBeHidden();
 		await preview.press('Enter');
 		const dialog = page.getByRole('dialog', { name: 'schedule.txt' });
 		await expect(dialog).toContainText('Proposed handover date');
