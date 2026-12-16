@@ -46,6 +46,12 @@ export interface ChatFilePart {
 	mediaType: string;
 	url: string;
 	filename?: string;
+	/** File size in bytes, when known. */
+	size?: number;
+	/** Plain text to show inline and in the expanded preview. */
+	previewText?: string;
+	/** An image of the file, for example the first page of a PDF. */
+	thumbnailUrl?: string;
 }
 
 export interface ChatSourceUrlPart {

@@ -13,6 +13,9 @@ export interface ChatLabels {
 	stop: string;
 	attachFiles: string;
 	removeFile: (name: string) => string;
+	previewFile: (name: string) => string;
+	downloadFile: (name: string) => string;
+	closePreview: string;
 	scrollToLatest: string;
 	copy: string;
 	copied: string;
@@ -41,6 +44,9 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
 	stop: 'Stop generating',
 	attachFiles: 'Attach files',
 	removeFile: (name) => `Remove ${name}`,
+	previewFile: (name) => `Preview ${name}`,
+	downloadFile: (name) => `Download ${name}`,
+	closePreview: 'Close preview',
 	scrollToLatest: 'Scroll to latest message',
 	copy: 'Copy',
 	copied: 'Copied',

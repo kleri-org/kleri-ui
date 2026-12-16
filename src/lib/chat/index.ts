@@ -3,6 +3,15 @@
 // Ready-made chat
 export { default as KleriChat } from './KleriChat.svelte';
 
+export { default as KleriDirectChat } from './KleriDirectChat.svelte';
+export {
+	DEFAULT_DIRECT_CHAT_LABELS,
+	type DirectChatContact,
+	type DirectChatLabels,
+	type DirectMessage,
+	type DirectMessageStatus
+} from './direct.js';
+
 // Primitives (compound components, used as `<Message.Root>`, `<PromptInput.Textarea>`…)
 export * as MessageScroller from './message-scroller/index.js';
 export * as Message from './message/index.js';

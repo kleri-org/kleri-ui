@@ -1,4 +1,6 @@
+import { isFilePart } from '#lib/chat/index.js';
 import type {
+	ChatFilePart,
 	ChatKnownPart,
 	ChatMessage,
 	ChatReasoningPart,
@@ -7,6 +9,28 @@ import type {
 	ChatTextPart,
 	ChatToolPart
 } from '#lib/chat/index.js';
+
+export function localAttachment(file: File) {
+	const part = $state<ChatFilePart>({
+		type: 'file',
+		mediaType: file.type || 'application/octet-stream',
+		url: URL.createObjectURL(file),
+		filename: file.name,
+		size: file.size
+	});
+	if (/^text\//.test(file.type) || /\.(txt|md|json|csv)$/i.test(file.name)) {
+		void file
+			.slice(0, 4096)
+			.text()
+			.then((text) => {
+				part.previewText = file.size > 4096 ? text + '…' : text;
+			})
+			.catch(() => {
+				/* The original download remains available. */
+			});
+	}
+	return part;
+}
 
 /**
  * A scripted stand-in for `@ai-sdk/svelte`'s `Chat`: same `messages` and
@@ -147,12 +171,7 @@ export class DemoChat {
 	}
 
 	send = ({ text, files }: ChatSubmitMessage) => {
-		const parts: ChatKnownPart[] = files.map((file) => ({
-			type: 'file',
-			mediaType: file.type || 'application/octet-stream',
-			url: URL.createObjectURL(file),
-			filename: file.name
-		}));
+		const parts: ChatKnownPart[] = files.map(localAttachment);
 		if (text) parts.push({ type: 'text', text });
 		this.messages.push({ id: id('user'), role: 'user', parts });
 		void this.#respond(text || 'file');
@@ -168,13 +187,22 @@ export class DemoChat {
 		if (index < 0) return;
 		// Drop the reply (and anything after it) and answer the last user turn again.
 		const cut = this.messages[index].role === 'assistant' ? index : index + 1;
-		this.messages.splice(cut);
+		this.#release(this.messages.splice(cut));
 		const prompt = this.messages.findLast((m) => m.role === 'user');
 		const text = prompt?.parts.find((p): p is ChatTextPart => p.type === 'text')?.text ?? '';
 		void this.#respond(text);
 	};
 
+	#release(messages: ChatMessage[]) {
+		for (const message of messages) {
+			for (const part of message.parts) {
+				if (isFilePart(part)) URL.revokeObjectURL(part.url);
+			}
+		}
+	}
+
 	reset = () => {
+		this.#release(this.messages);
 		this.#run++;
 		this.messages = initialMessages();
 		this.status = 'ready';

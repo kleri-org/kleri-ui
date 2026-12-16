@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/lib/styles/kleri-theme.css"
+        ],
+        "createdAt": "2026-12-16T17:30:26.645Z",
+        "reason": "Kleri design system: DESIGN.md specifies the theme-dependent kleri-text gradient and reserves kleri-text-animation for display headings."
+      }
+    ]
+  }
+}

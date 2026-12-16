@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import KleriChat from './KleriChat.svelte';
-import type { ChatMessage } from './types.js';
+import type { ChatKnownPart, ChatMessage } from './types.js';
 
-const conversation: ChatMessage[] = [
+const conversation: (Omit<ChatMessage, 'parts'> & { parts: ChatKnownPart[] })[] = [
 	{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Run the tests' }] },
 	{
 		id: 'a1',
@@ -53,6 +53,52 @@ describe('KleriChat', () => {
 		const log = within(region).getByRole('log');
 		expect(within(log).getByText('Run the tests')).toBeInTheDocument();
 		expect(within(log).getByText('green').tagName).toBe('STRONG');
+	});
+
+	it('shows original downloads, escaped excerpts and media from both roles', async () => {
+		const { container } = setup({
+			messages: [
+				{
+					id: '1',
+					role: 'user',
+					parts: [
+						{
+							type: 'file',
+							url: '/memo.txt',
+							filename: 'memo.txt',
+							mediaType: 'text/plain',
+							size: 2048,
+							previewText: '<b>Review</b>'
+						}
+					]
+				},
+				{
+					id: '2',
+					role: 'assistant',
+					parts: [
+						{
+							type: 'file',
+							url: '/notes.pdf',
+							thumbnailUrl: '/page.png',
+							filename: 'notes.pdf',
+							mediaType: 'application/pdf'
+						},
+						{ type: 'file', url: '/clip.mp4', mediaType: 'video/mp4' },
+						{ type: 'file', url: '/audio.mp3', mediaType: 'audio/mpeg' }
+					]
+				}
+			]
+		});
+		expect(screen.getByText('TXT · 2.0 KB')).toBeInTheDocument();
+		expect(screen.getByText('<b>Review</b>')).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /notes\.pdf/ })).toHaveAttribute('href', '/notes.pdf');
+		expect(container.querySelector('video[controls]')).toHaveAttribute('src', '/clip.mp4');
+		expect(container.querySelector('audio[controls]')).toHaveAttribute('src', '/audio.mp3');
+		const thumbnail = screen.getByRole('img', { name: 'notes.pdf' });
+		expect(thumbnail).toHaveAttribute('src', '/page.png');
+		await fireEvent.error(thumbnail);
+		expect(screen.queryByRole('button', { name: 'Preview notes.pdf' })).toBeNull();
+		expect(screen.getByRole('link', { name: /notes\.pdf/ })).toBeInTheDocument();
 	});
 
 	it('renders model output as text, never as markup', () => {

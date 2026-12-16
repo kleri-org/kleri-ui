@@ -89,8 +89,8 @@
 		},
 		{
 			name: 'Chat',
-			description: 'Agent chat with streaming replies, traces and a composer',
-			count: 1,
+			description: 'Agent chat and one-to-one messages with attachments and read receipts',
+			count: 2,
 			comingSoon: false,
 			route: '/components/chat',
 			icon: MessagesSquare

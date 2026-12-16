@@ -12,7 +12,10 @@ so give the parent a height. Build a custom layout from the primitives in
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import type { ClassValue } from 'clsx';
-	import { FileText, RotateCcw, RefreshCw, TriangleAlert, Link } from '@lucide/svelte';
+	import { RotateCcw, RefreshCw, TriangleAlert, Link } from '@lucide/svelte';
+	import { onMount, untrack } from 'svelte';
+	import FilePreview from './FilePreview.svelte';
+	import TypingDots from './TypingDots.svelte';
 	import { cn } from '#lib/utils.js';
 	import * as MessageScroller from './message-scroller/index.js';
 	import * as Message from './message/index.js';
@@ -126,6 +129,12 @@ so give the parent a height. Build a custom layout from the primitives in
 		class: className
 	}: Props = $props();
 
+	// Each keyed row samples this once, so receipts and streaming never animate history.
+	let mounted = $state(false);
+	onMount(() => {
+		mounted = true;
+	});
+
 	const labels = $derived(resolveChatLabels(labelOverrides));
 	const busy = $derived(isChatBusy(status));
 	const last = $derived(messages.at(-1));
@@ -204,33 +213,6 @@ so give the parent a height. Build a custom layout from the primitives in
 
 	const showHeader = $derived(Boolean(header || title || onReset));
 </script>
-
-{#snippet filePart(part: ChatFilePart, align: 'start' | 'end')}
-	{#if part.mediaType.startsWith('image/')}
-		<img
-			src={part.url}
-			alt={part.filename ?? ''}
-			class={cn(
-				'max-h-56 max-w-[min(80%,20rem)] rounded-kleri border border-border/50 object-cover',
-				align === 'end' && 'self-end'
-			)}
-		/>
-	{:else}
-		<a
-			href={part.url}
-			target="_blank"
-			rel="noopener noreferrer"
-			download={part.filename}
-			class={cn(
-				'flex max-w-64 items-center gap-2 rounded-lg border border-border/60 bg-background/60 px-2.5 py-2 text-xs transition-colors hover:border-kleri-2',
-				align === 'end' && 'self-end'
-			)}
-		>
-			<FileText class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-			<span class="truncate font-medium">{part.filename ?? part.mediaType}</span>
-		</a>
-	{/if}
-{/snippet}
 
 {#snippet traceStep(
 	step: { part: ChatReasoningPart | ChatToolPart; index: number },
@@ -313,11 +295,11 @@ so give the parent a height. Build a custom layout from the primitives in
 
 {#snippet userMessage(message: ChatMessage)}
 	{@const text = getMessageText(message)}
-	<Message.Root align="end" animate>
+	<Message.Root align="end">
 		<Message.Content>
 			{#each message.parts as part, index (index)}
 				{#if isFilePart(part)}
-					{@render filePart(part, 'end')}
+					<FilePreview file={part} {labels} outgoing />
 				{:else if !isTextPart(part) && partSnippet}
 					{@render partSnippet({ part, message, index })}
 				{/if}
@@ -354,7 +336,7 @@ so give the parent a height. Build a custom layout from the primitives in
 						class="w-full"
 					/>
 				{:else if seg.kind === 'file'}
-					{@render filePart(seg.part, 'start')}
+					<FilePreview file={seg.part} {labels} />
 				{:else if partSnippet}
 					{@render partSnippet({ part: seg.part, message, index: seg.index })}
 				{/if}
@@ -458,8 +440,14 @@ so give the parent a height. Build a custom layout from the primitives in
 					class="mx-auto w-full max-w-3xl gap-6 px-4 pt-6 pb-10"
 				>
 					{#each messages as message (message.id)}
+						{@const entering = untrack(() => mounted && message.id === last?.id)}
 						{@const streaming = busy && message.id === last?.id && message.role === 'assistant'}
-						<MessageScroller.Item messageId={message.id} scrollAnchor={message.role === 'user'}>
+						<MessageScroller.Item
+							messageId={message.id}
+							scrollAnchor={message.role === 'user'}
+							class={entering ? 'kleri-chat-arrive' : undefined}
+							data-outgoing={message.role === 'user' || undefined}
+						>
 							{#if messageSnippet}
 								{@render messageSnippet({ message, streaming })}
 							{:else if message.role === 'user'}
@@ -476,12 +464,9 @@ so give the parent a height. Build a custom layout from the primitives in
 					{#if pending}
 						<MessageScroller.Item>
 							<Message.Root>
-								<Trace.Root>
-									<Trace.Line status="running">
-										<Trace.Icon />
-										<Trace.Title>{labels.thinking}…</Trace.Title>
-									</Trace.Line>
-								</Trace.Root>
+								<div class="flex items-center gap-2 text-sm text-muted-foreground">
+									<TypingDots />{labels.thinking}…
+								</div>
 							</Message.Root>
 						</MessageScroller.Item>
 					{/if}
@@ -526,7 +511,11 @@ so give the parent a height. Build a custom layout from the primitives in
 					<PromptInput.Attach label={labels.attachFiles} />
 				{/if}
 				{@render toolbar?.()}
-				<PromptInput.Submit sendLabel={labels.send} stopLabel={labels.stop} />
+				<PromptInput.Submit
+					class="kleri-chat-submit"
+					sendLabel={labels.send}
+					stopLabel={labels.stop}
+				/>
 			</PromptInput.Toolbar>
 		</PromptInput.Root>
 

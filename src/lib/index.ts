@@ -106,6 +106,11 @@ export {
 
 export {
 	KleriChat,
+	KleriDirectChat,
+	type DirectChatContact,
+	type DirectChatLabels,
+	type DirectMessage,
+	type DirectMessageStatus,
 	KleriMarkdown,
 	type ChatMessage,
 	type ChatStatus,

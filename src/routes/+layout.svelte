@@ -133,6 +133,7 @@
 			icon: MessagesSquare,
 			items: [
 				{ name: 'KleriChat', id: 'kleri-chat', icon: MessagesSquare },
+				{ name: 'KleriDirectChat', id: 'kleri-direct-chat', icon: MessageCircle },
 				{ name: 'Primitives', id: 'chat-primitives', icon: Boxes }
 			]
 		},

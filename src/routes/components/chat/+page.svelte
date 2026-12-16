@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { Bot, Brain, Gauge } from '@lucide/svelte';
 	import {
 		KleriChat,
@@ -11,12 +12,17 @@
 		type PromptInputSelectItem
 	} from '#lib/chat/index.js';
 	import { PropControls, CodePreview } from '#lib/preview/index.js';
+	import DirectChatDemo from './DirectChatDemo.svelte';
 	import { DemoChat, DEMO_SUGGESTIONS } from './demo-chat.svelte.js';
 
 	// Split so the literal doesn't end this <script> block.
 	const SCRIPT_CLOSE = '<' + '/script>';
+	// Built at runtime: Vite's dependency scanner reads quoted imports in Svelte
+	// sources, and @ai-sdk/svelte is not a dependency of this demo.
+	const AI_SDK_IMPORT = 'im' + 'port { Chat } from ' + "'@ai-sdk/svelte';";
 
 	const chat = new DemoChat();
+	onDestroy(chat.reset);
 
 	let chatProps = $state({
 		title: 'New thread',
@@ -57,7 +63,7 @@
 	let effort = $state('medium');
 
 	const usageCode = `<script lang="ts">
-	import { Chat } from '@ai-sdk/svelte';
+	${AI_SDK_IMPORT}
 	import { KleriChat, PromptInput } from '@kleri/ui/chat';
 
 	const chat = new Chat({});
@@ -156,7 +162,11 @@ ${SCRIPT_CLOSE}
 		</div>
 		<h1 class="text-4xl font-bold text-foreground">Chat</h1>
 		<p class="text-lg text-muted-foreground">
-			Agent chat: streaming replies, reasoning and tool traces, and a composer.
+			Streaming agent conversations and
+			<a
+				href="#kleri-direct-chat"
+				class="text-brand underline underline-offset-4 hover:text-foreground">one-to-one messages</a
+			>.
 		</p>
 	</div>
 
@@ -212,6 +222,8 @@ ${SCRIPT_CLOSE}
 			</div>
 		</div>
 	</section>
+
+	<DirectChatDemo />
 
 	<!-- Primitives -->
 	<section id="chat-primitives" class="scroll-mt-8 space-y-6">

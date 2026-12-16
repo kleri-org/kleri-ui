@@ -744,6 +744,73 @@ free-slot search (`findAvailableSlots`) and layout algorithms.
 
 ### Chat
 
+Import `KleriDirectChat` for one-to-one messaging or `KleriChat` for an agent.
+Both fill a parent with a defined height and are available from `@kleri/ui`
+and `@kleri/ui/chat`.
+
+#### Direct messages
+
+`KleriDirectChat` renders a single conversation. This example appends text
+locally. Your app owns message history, uploads, delivery, presence and typing
+events. The [interactive demo](https://ui.kleri.org/components/chat#kleri-direct-chat)
+lets you switch sides to try both ends.
+
+```svelte
+<script lang="ts">
+	import { KleriDirectChat, type DirectMessage } from '@kleri/ui/chat';
+
+	let messages = $state<DirectMessage[]>([
+		{ id: '1', sender: 'contact', sentAt: Date.now(), text: 'Free at 3?' }
+	]);
+</script>
+
+<div class="h-[560px]">
+	<KleriDirectChat
+		contact={{ name: 'Anika Rao', online: true }}
+		{messages}
+		onSubmit={({ text }) =>
+			messages.push({ id: crypto.randomUUID(), sender: 'me', sentAt: Date.now(), text })}
+	/>
+</div>
+```
+
+| Prop                    | Type                           | Default           | Description                                                |
+| ----------------------- | ------------------------------ | ----------------- | ---------------------------------------------------------- |
+| `contact`               | `DirectChatContact`            | —                 | Name, optional avatar URL and optional `online` boolean    |
+| `messages`              | `readonly DirectMessage[]`     | —                 | Oldest first, with stable unique IDs                       |
+| `onSubmit`              | `({ text, files }) => void`    | —                 | Receives trimmed text and selected `File` objects          |
+| `onRetry`               | `(messageId: string) => void`  | —                 | Adds Retry to failed outgoing messages                     |
+| `typing`                | `boolean`                      | `false`           | Show the contact typing in the header                      |
+| `value` / `files`       | `string` / `File[]` (bindable) | `''` / `[]`       | Draft text and attachments                                 |
+| `allowFiles` / `accept` | `boolean` / `string`           | `false` / all     | Enable file picker, drop and paste with an optional filter |
+| `disabled`              | `boolean`                      | `false`           | Disable the composer                                       |
+| `autoScroll`            | `boolean`                      | `true`            | Follow new messages while at the end                       |
+| `locale` / `timeZone`   | `string` / `string`            | `en-US` / runtime | Date and time formatting and day boundaries                |
+| `labels`                | `Partial<DirectChatLabels>`    | English           | Override visible and accessible strings                    |
+| `headerActions`         | `Snippet`                      | —                 | Extra controls beside the contact                          |
+| `class`                 | `ClassValue`                   | —                 | Root styles                                                |
+
+Each message has `id`, `sender` (`'me'` or `'contact'`) and `sentAt` (Date, ISO
+timestamp or Unix milliseconds). Supply plain `text`, `files` or both. Each
+file uses `ChatFilePart` with `type: 'file'`, `mediaType`, `url` (HTTP, HTTPS,
+root-relative or blob) and optional `filename`. Revoke local object URLs
+when they leave your history.
+
+Both chats show image previews and native audio and video controls. For any
+file, include `size` in bytes to show it alongside the format. Supply
+`previewText` for a plain-text excerpt or `thumbnailUrl` for a document image
+such as the first page of a PDF. Readers can expand either preview and still
+download the original. The chat does not fetch document text or generate
+thumbnails. The local demos read up to 4 KB from text attachments.
+
+Set outgoing `status` to `sending`, `sent`, `delivered`, `read` or `failed` as
+your transport reports changes. Omit it to hide receipts. Consecutive messages
+within five minutes share a timestamp when sender, day and receipt match.
+Failures stay separate. Use `{#key conversationId}` when changing threads and
+bind drafts per conversation to restore them when switching back.
+
+#### Agent chat
+
 An agent chat in the Kleri theme, modelled on shadcn-svelte's AI Elements
 chat: a streaming thread with reasoning and tool traces, markdown replies,
 message actions and a composer with Stop, attachments and a toolbar for model

@@ -60,6 +60,7 @@
         "wrangler": "^4.157.0",
       },
       "peerDependencies": {
+        "@internationalized/date": "^3.8.1",
         "@lucide/svelte": "^1.14.0",
         "@tauri-apps/api": "^2.0.0",
         "@tauri-apps/plugin-dialog": "^2.0.0",
