@@ -210,19 +210,10 @@
 		will-change: transform, opacity;
 	}
 
-	:global(.kleri-morph-panel[data-kleri-morph^='morph']) {
-		/* The panel is scaled; its content is counter-scaled from the same corner
-		   and clipped to the (rounded) morphing box. */
-		overflow: hidden;
-		/* clip, not hidden: a hidden box is a scroll container, and focusing the
-		   close button on open would scroll the counter-scaled content sideways. */
-		overflow: clip;
-		transform-origin: 0 0;
-	}
-
+	/* The morph only translates the panel and moves a clip over it; the content
+	   just fades, on a layer of its own. */
 	:global(.kleri-morph-panel[data-kleri-morph^='morph'] > [data-kleri-morph-content]) {
-		transform-origin: 0 0;
-		will-change: transform, opacity;
+		will-change: opacity;
 	}
 
 	/* A closing panel is on its way out: let clicks reach the page beneath. */
