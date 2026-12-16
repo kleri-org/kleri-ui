@@ -104,6 +104,15 @@ export {
 	type EventDraft
 } from './calendar/index.js';
 
+export {
+	KleriChat,
+	KleriMarkdown,
+	type ChatMessage,
+	type ChatStatus,
+	type ChatSubmitMessage,
+	type ChatLabels
+} from './chat/index.js';
+
 /**
  * `KleriWindowsControls` is **not** re-exported here on purpose: it imports
  * `@tauri-apps/api`, an optional peer dependency, so pulling it into the root

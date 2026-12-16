@@ -31,6 +31,8 @@
 		TextCursor,
 		SquareStack,
 		CalendarDays,
+		MessagesSquare,
+		Boxes,
 		Plug,
 		LayoutPanelTop,
 		Menu,
@@ -123,6 +125,15 @@
 				{ name: 'KleriCalendar', id: 'kleri-calendar', icon: CalendarDays },
 				{ name: 'Integrations', id: 'calendar-integrations', icon: Plug },
 				{ name: 'Custom views', id: 'calendar-custom-views', icon: LayoutPanelTop }
+			]
+		},
+		{
+			name: 'Chat',
+			route: '/components/chat',
+			icon: MessagesSquare,
+			items: [
+				{ name: 'KleriChat', id: 'kleri-chat', icon: MessagesSquare },
+				{ name: 'Primitives', id: 'chat-primitives', icon: Boxes }
 			]
 		},
 		{

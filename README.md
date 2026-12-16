@@ -742,6 +742,118 @@ free-slot search (`findAvailableSlots`) and layout algorithms.
 
 ---
 
+### Chat
+
+An agent chat in the Kleri theme, modelled on shadcn-svelte's AI Elements
+chat: a streaming thread with reasoning and tool traces, markdown replies,
+message actions and a composer with Stop, attachments and a toolbar for model
+pickers. It lives behind its own entry point (`KleriChat`, `KleriMarkdown` and
+the core types are also re-exported from `@kleri/ui`).
+
+`KleriChat` takes AI SDK-shaped messages (`{ id, role, parts }`), so
+`@ai-sdk/svelte` plugs straight in. The SDK is not a dependency: any source
+that builds the same plain objects works.
+
+```svelte
+<script lang="ts">
+	import { Chat } from '@ai-sdk/svelte';
+	import { KleriChat, PromptInput } from '@kleri/ui/chat';
+
+	const chat = new Chat({});
+	let model = $state('sonnet');
+	const models = [
+		{ value: 'opus', label: 'Opus 5.5', group: 'Anthropic' },
+		{ value: 'sonnet', label: 'Sonnet 5.5', group: 'Anthropic' }
+	];
+</script>
+
+<div class="h-[640px]">
+	<KleriChat
+		messages={chat.messages}
+		status={chat.status}
+		error={chat.error?.message}
+		onSubmit={({ text, files }) => chat.sendMessage({ text, files })}
+		onStop={() => chat.stop()}
+		onRetry={(messageId) => chat.regenerate({ messageId })}
+		onReset={() => (chat.messages = [])}
+		title="New thread"
+		suggestions={['Add a save button', 'Compare the brand colors']}
+		allowFiles
+	>
+		{#snippet toolbar()}
+			<PromptInput.Select label="Model" items={models} bind:value={model} />
+		{/snippet}
+	</KleriChat>
+</div>
+```
+
+The chat fills its container, so give the parent a height.
+
+| Prop                    | Type                                               | Default   | Description                                                  |
+| ----------------------- | -------------------------------------------------- | --------- | ------------------------------------------------------------ |
+| `messages`              | `ChatMessage[]`                                    | —         | The conversation, oldest first                               |
+| `status`                | `'ready' \| 'submitted' \| 'streaming' \| 'error'` | `'ready'` | Request status; busy states show progress and Stop           |
+| `onSubmit`              | `({ text, files }) => void`                        | —         | The user sent a message or picked a suggestion               |
+| `onStop`                | `() => void`                                       | —         | Turns Send into Stop while busy                              |
+| `onRetry`               | `(messageId) => void`                              | —         | Retry on the last reply and in the error banner              |
+| `onReset`               | `() => void`                                       | —         | Reset button in the header                                   |
+| `value` / `files`       | `string` / `File[]` (bindable)                     | `''`/`[]` | Draft text and attachments                                   |
+| `title` / `description` | `string`                                           | —         | Header text                                                  |
+| `suggestions`           | `string[]`                                         | `[]`      | Starter prompts in the empty state                           |
+| `onSuggestion`          | `(suggestion) => void`                             | sends it  | Override what picking a suggestion does                      |
+| `emptyIcon`             | `Component \| null`                                | Sparkles  | Icon in the empty state                                      |
+| `allowFiles` / `accept` | `boolean` / `string`                               | `false`   | Attach, drop and paste files                                 |
+| `error`                 | `string \| null`                                   | `null`    | Detail shown in the banner when `status` is `error`          |
+| `autoScroll`            | `boolean`                                          | `true`    | Follow streamed text while the reader is at the end          |
+| `showActions`           | `boolean`                                          | `true`    | Copy and retry under messages                                |
+| `toolTitle`             | `(part, status) => string`                         | —         | Title of a tool step (default "Running/Ran/Failed to run …") |
+| `labels`                | `Partial<ChatLabels>`                              | English   | Override any string                                          |
+| `header`                | `Snippet`                                          | —         | Replaces the default header                                  |
+| `toolbar`               | `Snippet`                                          | —         | Extra composer controls, e.g. `PromptInput.Select`           |
+| `footer`                | `Snippet`                                          | —         | Text under the composer                                      |
+| `message`               | `Snippet<[{ message, streaming }]>`                | —         | Draw whole messages yourself                                 |
+| `part`                  | `Snippet<[{ part, message, index }]>`              | —         | Draw parts the chat doesn't know (`data-*`, custom tool UIs) |
+
+**Parts.** Text renders as markdown, `reasoning` as a "Thinking / Thought"
+step, `tool-*` and `dynamic-tool` as "Running / Ran / Failed to run" steps
+whose input and output expand, `file` as an image or file chip and
+`source-url` as source links. Unknown parts are skipped unless `part` draws them.
+
+**Markdown.** `KleriMarkdown` parses replies into a tree and renders elements,
+never `{@html}`, so model output cannot inject markup; links keep only
+`http(s)`, `mailto`, `#` and root-relative targets. It handles headings, lists,
+quotes, GFM tables, fenced code (with copy), emphasis and autolinks, and an
+unclosed fence or `**` mid-stream renders sensibly.
+
+**Primitives.** Build your own layout from the compound components:
+
+| Namespace         | Parts                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `MessageScroller` | `Root`, `Viewport`, `Content`, `Item` (`messageId`, `scrollAnchor`), `Button`                                               |
+| `Message`         | `Root` (`align`, `animate`), `Content`, `Header`, `Footer`, `Action`, `CopyAction`                                          |
+| `Bubble`          | `Root` (`variant`: default, secondary, muted, tinted, brand, outline, ghost, destructive; `align`), `Group`                 |
+| `Trace`           | `Root`, `Line`, `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`, `Icon`, `Title` (`status`: running, done, error) |
+| `PromptInput`     | `Root`, `Textarea`, `Toolbar`, `Submit`, `Action`, `Attach`, `Attachments`, `Select`                                        |
+
+Plus `KleriMarkdown`, `CodeBlock`, `ChatEmpty`, `Suggestions` and `Shimmer`.
+
+```svelte
+<PromptInput.Root bind:value status={chat.status} onSubmit={send} onStop={stop}>
+	<PromptInput.Textarea placeholder="Ask anything…" />
+	<PromptInput.Toolbar>
+		<PromptInput.Select label="Model" items={models} bind:value={model} />
+		<PromptInput.Submit />
+	</PromptInput.Toolbar>
+</PromptInput.Root>
+```
+
+Enter sends and Shift+Enter adds a line (never mid-IME composition). The
+thread is a labelled, focusable region with a `log` live region; pass
+`aria-busy` on `MessageScroller.Content` while streaming. Motion (message
+entry, the shimmer) is off under `prefers-reduced-motion`.
+
+---
+
 ### Tauri-only components
 
 These import `@tauri-apps/*`, which are **optional** peer dependencies, so they
@@ -793,6 +905,8 @@ Exported as constants and CSS variables:
 | `bg-kleri_blur`        | 30% background with 40px blur                                                      |
 | `kleri-calendar`       | Calendar surface tokens (grid lines, today…)                                       |
 | `kleri-event`          | Event tinted by `--event-color`, RSVP states                                       |
+| `kleri-message-in`     | Rise-and-fade entry for a new chat turn (off under reduced motion)                 |
+| `kleri-shimmer`        | Muted text with a teal glint sweeping across: "Thinking…" labels                   |
 
 `kleri-border` and `kleri-border-dark` make their element a positioning context (`position: relative`) and draw the ring over the element's own border, so give the host a 2px border (`border-2`), as the field shell does.
 

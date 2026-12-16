@@ -408,3 +408,58 @@
 		}
 	}
 }
+
+/*
+ * Entry motion for a new chat turn: a short rise and fade, so a sent message
+ * settles into the thread instead of popping in. Skipped entirely when the
+ * user prefers reduced motion.
+ */
+@utility kleri-message-in {
+	@media (prefers-reduced-motion: no-preference) {
+		animation: kleri-message-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+}
+
+/*
+ * "Working on it" text (Thinking…, Running a tool…): muted text with a teal
+ * glint sweeping across it. Both stops clear 4.5:1 on their theme's surface,
+ * so the label stays readable at every point of the sweep. Reduced motion
+ * keeps the plain muted colour.
+ */
+@utility kleri-shimmer {
+	color: var(--color-muted-foreground);
+
+	@media (prefers-reduced-motion: no-preference) {
+		background: linear-gradient(
+				90deg,
+				var(--color-muted-foreground) 0%,
+				var(--color-muted-foreground) 40%,
+				var(--color-brand) 50%,
+				var(--color-muted-foreground) 60%,
+				var(--color-muted-foreground) 100%
+			)
+			0 0 / 250% 100%;
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+		animation: kleri-shimmer 2.2s linear infinite;
+	}
+}
+
+@layer utilities {
+	@keyframes kleri-message-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+
+	@keyframes kleri-shimmer {
+		from {
+			background-position: 100% 0;
+		}
+		to {
+			background-position: 0% 0;
+		}
+	}
+}

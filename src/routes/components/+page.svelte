@@ -9,7 +9,8 @@
 		Wand,
 		PanelRight,
 		AppWindow,
-		CalendarDays
+		CalendarDays,
+		MessagesSquare
 	} from '@lucide/svelte';
 	import { onMount } from 'svelte';
 
@@ -85,6 +86,14 @@
 			comingSoon: false,
 			route: '/components/calendar',
 			icon: CalendarDays
+		},
+		{
+			name: 'Chat',
+			description: 'Agent chat with streaming replies, traces and a composer',
+			count: 1,
+			comingSoon: false,
+			route: '/components/chat',
+			icon: MessagesSquare
 		},
 		{
 			name: 'Window Controls',
