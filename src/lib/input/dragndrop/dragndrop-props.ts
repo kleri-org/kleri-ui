@@ -2,6 +2,7 @@ import type { HTMLAttributes } from 'svelte/elements';
 import type { ClassValue } from 'clsx';
 import type { WithElementRef } from '#lib/utils.js';
 import type { FileTypeName } from './dragndrop-utils.js';
+import type { ImageCropOptions } from '../image-crop/crop-utils.js';
 
 /**
  * Everything the web (`File`-based) and Tauri (path-based) dropzones have in
@@ -60,6 +61,15 @@ export type DropzoneBaseProps = {
 	 * @default 3000
 	 */
 	errorDuration?: number;
+
+	/**
+	 * Opens a crop dialog for a selected raster image before it is accepted.
+	 * Pass `true` for a free crop, or options to fix an aspect ratio or mask.
+	 *
+	 * Applies to a lone PNG/JPEG/WebP selection; SVG and GIF are accepted
+	 * untouched, and multiple files are accepted as before.
+	 */
+	crop?: boolean | ImageCropOptions;
 } & WithElementRef<HTMLAttributes<HTMLDivElement>>;
 
 /** One row of the dropzone's file-list popover. */

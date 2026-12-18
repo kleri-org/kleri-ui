@@ -40,6 +40,12 @@ export { default as KleriTextarea } from './input/KleriTextarea.svelte';
 export { default as KleriSlider } from './input/KleriSlider.svelte';
 export { default as KleriDatePicker } from './input/datepicker/KleriDatePicker.svelte';
 export { default as KleriDragNDrop } from './input/dragndrop/KleriDragNDrop.svelte';
+export { default as KleriImageCropDialog } from './input/image-crop/KleriImageCropDialog.svelte';
+export {
+	type CropHandle,
+	type CropRect,
+	type ImageCropOptions
+} from './input/image-crop/crop-utils.js';
 export {
 	FILE_TYPE_REGISTRY,
 	getAcceptString,

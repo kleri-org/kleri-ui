@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
-	import { convertFileSrc } from '@tauri-apps/api/core';
+	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
+	import KleriImageCropDialog from '#lib/input/image-crop/KleriImageCropDialog.svelte';
+	import { isCroppableImageName, type CropRect } from '#lib/input/image-crop/crop-utils.js';
 	import {
 		getDefaultSubText,
 		getErrorSubText,
@@ -50,8 +52,11 @@
 		errorDuration = 3000,
 		class: className,
 		files = $bindable([]),
+		crop = false,
 		...restProps
 	}: Props = $props();
+
+	let cropOptions = $derived(crop ? (typeof crop === 'object' ? crop : {}) : null);
 
 	// -----------------------------------------------------------------------
 	// State
@@ -91,6 +96,96 @@
 	});
 
 	// -----------------------------------------------------------------------
+	// Image crop
+	// -----------------------------------------------------------------------
+
+	let cropOpen = $state(false);
+	let cropSrc = $state<string | null>(null);
+	let cropSourcePath = $state<string | null>(null);
+	let cropError = $state<string | null>(null);
+	let cropBusy = $state(false);
+	let cropToken = 0;
+
+	// The dialog closes itself after a successful crop; clear the data URL and
+	// source path once it is no longer open.
+	$effect(() => {
+		if (!cropOpen && cropSrc) {
+			closeCrop();
+		}
+	});
+
+	function cropErrorMessage(error: unknown): string {
+		if (error instanceof Error && error.message) return error.message;
+		if (typeof error === 'string' && error.trim()) return error;
+		if (error && typeof error === 'object') {
+			const text = Object.values(error as Record<string, unknown>)
+				.filter((value): value is string => typeof value === 'string' && value.trim() !== '')
+				.join(' ');
+			if (text) return text;
+		}
+		return 'That image could not be cropped.';
+	}
+
+	function closeCrop() {
+		cropOpen = false;
+		cropSrc = null;
+		cropSourcePath = null;
+		cropError = null;
+		cropBusy = false;
+	}
+
+	function cancelCrop() {
+		cropToken += 1;
+		closeCrop();
+	}
+
+	async function beginCrop(sourcePath: string) {
+		const token = ++cropToken;
+		cropSourcePath = sourcePath;
+		cropError = null;
+		cropSrc = null;
+		try {
+			// The source sits wherever the user keeps it, outside the asset
+			// protocol scope; read it as a data URL for the dialog preview.
+			const src = await invoke<string>('read_image_preview', { sourcePath });
+			if (token !== cropToken) return;
+			cropSrc = src;
+			cropOpen = true;
+		} catch (error) {
+			if (token !== cropToken) return;
+			cropSourcePath = null;
+			status = { state: 'error', message: cropErrorMessage(error) };
+			errorTimer.start(errorDuration);
+		}
+	}
+
+	async function handleCropConfirm(rect: CropRect): Promise<boolean> {
+		if (!cropSourcePath) return false;
+		const token = cropToken;
+		const sourcePath = cropSourcePath;
+		cropBusy = true;
+		cropError = null;
+		try {
+			const cropped = await invoke<string>('crop_image', {
+				sourcePath,
+				x: rect.x,
+				y: rect.y,
+				width: rect.width,
+				height: rect.height
+			});
+			if (token !== cropToken) return true;
+			commitPaths([cropped]);
+			return true;
+		} catch (error) {
+			if (token !== cropToken) return false;
+			cropError = cropErrorMessage(error);
+			return false;
+		} finally {
+			if (token === cropToken) cropBusy = false;
+		}
+	}
+
+	// -----------------------------------------------------------------------
 	// Path validation (extension-only — no MIME available for paths)
 	// -----------------------------------------------------------------------
 
@@ -121,6 +216,19 @@
 		return { accepted, rejected };
 	}
 
+	function commitPaths(accepted: string[]) {
+		if (!multiple) {
+			files = [accepted[0]];
+		} else {
+			// Append new paths, skipping duplicates by name.
+			const existingNames = new Set(files.map(getFileName));
+			files = [...files, ...accepted.filter((p) => !existingNames.has(getFileName(p)))];
+		}
+
+		status = restingStatus(files.length);
+		onDrop?.(files);
+	}
+
 	function handlePaths(paths: string[]) {
 		if (paths.length === 0) return;
 
@@ -143,16 +251,13 @@
 			return;
 		}
 
-		if (!multiple) {
-			files = [accepted[0]];
-		} else {
-			// Append new paths, skipping duplicates by name.
-			const existingNames = new Set(files.map(getFileName));
-			files = [...files, ...accepted.filter((p) => !existingNames.has(getFileName(p)))];
+		const picked = multiple ? accepted : accepted.slice(0, 1);
+		if (cropOptions && picked.length === 1 && isCroppableImageName(picked[0])) {
+			void beginCrop(picked[0]);
+			return;
 		}
 
-		status = restingStatus(files.length);
-		onDrop?.(files);
+		commitPaths(picked);
 	}
 
 	// -----------------------------------------------------------------------
@@ -167,6 +272,7 @@
 		errorTimer.clear();
 		status = { state: 'idle' };
 		files = [];
+		if (cropOpen || cropSourcePath) cancelCrop();
 	}
 
 	function setPaths(next: string[]) {
@@ -305,6 +411,7 @@
 	onDestroy(() => {
 		isDestroyed = true;
 		errorTimer.clear();
+		cropToken += 1;
 	});
 </script>
 
@@ -334,3 +441,20 @@
 		/>
 	{/snippet}
 </DragNDropChrome>
+
+{#if cropOptions && cropSrc}
+	<KleriImageCropDialog
+		bind:open={cropOpen}
+		src={cropSrc}
+		aspectRatio={cropOptions.aspectRatio}
+		shape={cropOptions.shape}
+		title={cropOptions.title}
+		description={cropOptions.description}
+		confirmLabel={cropOptions.confirmLabel}
+		alt="Selected image to crop"
+		busy={cropBusy}
+		error={cropError}
+		onConfirm={handleCropConfirm}
+		onCancel={cancelCrop}
+	/>
+{/if}

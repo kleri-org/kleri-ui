@@ -14,6 +14,9 @@
 	import DragNDropChrome from './DragNDropChrome.svelte';
 	import DragNDropFileList from './DragNDropFileList.svelte';
 	import { syncDropzoneStatus } from './use-dropzone-status.svelte.js';
+	import KleriImageCropDialog from '../image-crop/KleriImageCropDialog.svelte';
+	import { isCroppableImageFile, type CropRect } from '../image-crop/crop-utils.js';
+	import { cropImageFile } from '../image-crop/crop-file.js';
 
 	type Props = DropzoneBaseProps & {
 		/**
@@ -47,8 +50,11 @@
 		errorDuration = 3000,
 		class: className,
 		files = $bindable([]),
+		crop = false,
 		...restProps
 	}: Props = $props();
+
+	let cropOptions = $derived(crop ? (typeof crop === 'object' ? crop : {}) : null);
 
 	// -----------------------------------------------------------------------
 	// State
@@ -117,6 +123,65 @@
 	});
 
 	// -----------------------------------------------------------------------
+	// Image crop
+	// -----------------------------------------------------------------------
+
+	let cropOpen = $state(false);
+	let cropSrc = $state<string | null>(null);
+	let cropFile = $state<File | null>(null);
+	let cropError = $state<string | null>(null);
+	let cropBusy = $state(false);
+	let cropToken = 0;
+
+	$effect(() => {
+		if (!cropOpen && cropSrc) closeCropPreview();
+	});
+
+	function closeCropPreview() {
+		if (cropSrc) URL.revokeObjectURL(cropSrc);
+		cropSrc = null;
+		cropFile = null;
+		cropOpen = false;
+		cropError = null;
+		cropBusy = false;
+	}
+
+	function beginCrop(file: File) {
+		cropToken += 1;
+		if (cropSrc) URL.revokeObjectURL(cropSrc);
+		cropFile = file;
+		cropSrc = URL.createObjectURL(file);
+		cropError = null;
+		cropBusy = false;
+		cropOpen = true;
+	}
+
+	function handleCropCancel() {
+		cropToken += 1;
+		closeCropPreview();
+	}
+
+	async function handleCropConfirm(rect: CropRect): Promise<boolean> {
+		if (!cropFile) return false;
+		const token = cropToken;
+		const file = cropFile;
+		cropBusy = true;
+		cropError = null;
+		try {
+			const cropped = await cropImageFile(file, rect);
+			if (token !== cropToken) return true;
+			commitFiles([cropped]);
+			return true;
+		} catch (err) {
+			if (token !== cropToken) return false;
+			cropError = err instanceof Error ? err.message : 'That image could not be cropped.';
+			return false;
+		} finally {
+			if (token === cropToken) cropBusy = false;
+		}
+	}
+
+	// -----------------------------------------------------------------------
 	// File handling
 	// -----------------------------------------------------------------------
 
@@ -136,6 +201,19 @@
 		}
 
 		return { accepted, rejected };
+	}
+
+	function commitFiles(accepted: File[]) {
+		if (!multiple) {
+			files = [accepted[0]];
+		} else {
+			// Append new files, skipping duplicates by name.
+			const existingNames = new Set(files.map((f) => f.name));
+			files = [...files, ...accepted.filter((f) => !existingNames.has(f.name))];
+		}
+
+		status = restingStatus(files.length);
+		onDrop?.(files);
 	}
 
 	function handleFiles(incoming: File[]) {
@@ -160,16 +238,13 @@
 			return;
 		}
 
-		if (!multiple) {
-			files = [accepted[0]];
-		} else {
-			// Append new files, skipping duplicates by name.
-			const existingNames = new Set(files.map((f) => f.name));
-			files = [...files, ...accepted.filter((f) => !existingNames.has(f.name))];
+		const picked = multiple ? accepted : accepted.slice(0, 1);
+		if (cropOptions && picked.length === 1 && isCroppableImageFile(picked[0])) {
+			beginCrop(picked[0]);
+			return;
 		}
 
-		status = restingStatus(files.length);
-		onDrop?.(files);
+		commitFiles(picked);
 	}
 
 	// -----------------------------------------------------------------------
@@ -184,6 +259,7 @@
 		errorTimer.clear();
 		status = { state: 'idle' };
 		files = [];
+		if (cropOpen) handleCropCancel();
 	}
 
 	function setFiles(next: File[]) {
@@ -263,6 +339,7 @@
 	onDestroy(() => {
 		errorTimer.clear();
 		revokePreview();
+		closeCropPreview();
 	});
 </script>
 
@@ -299,3 +376,20 @@
 		<DragNDropFileList {entries} onRemove={removeFile} onRemoveAll={removeAllFiles} />
 	{/snippet}
 </DragNDropChrome>
+
+{#if cropOptions && cropSrc}
+	<KleriImageCropDialog
+		bind:open={cropOpen}
+		src={cropSrc}
+		aspectRatio={cropOptions.aspectRatio}
+		shape={cropOptions.shape}
+		title={cropOptions.title}
+		description={cropOptions.description}
+		confirmLabel={cropOptions.confirmLabel}
+		alt="Selected image to crop"
+		busy={cropBusy}
+		error={cropError}
+		onConfirm={handleCropConfirm}
+		onCancel={handleCropCancel}
+	/>
+{/if}
